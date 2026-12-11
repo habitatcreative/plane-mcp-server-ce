@@ -17,9 +17,9 @@ esac
 
 for arg in "$@"; do
     case "$arg" in
-        # --ou* also covers abbreviations of --output, which some git
-        # versions accept.
-        --ou*|--ext-diff*|--textconv*|--open-files-in-pager*|--paginate)
+        # Prefixes, so abbreviations (which some git versions accept) are
+        # refused too.
+        --ou*|--ext*|--tex*|--open-files-in-pager*|--paginate)
             echo "claude-review-git.sh: $arg is not allowed" >&2; exit 2 ;;
     esac
 done

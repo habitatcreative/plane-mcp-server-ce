@@ -48,8 +48,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skipped (and so not blocking, even when required) for drafts, forks,
+  # release PRs from develop, and Dependabot, whose runs get no secrets.
   review:
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'develop'
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'develop' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -85,7 +87,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          gh pr comment "$PR" --repo "${{ github.repository }}" --body "Claude review: no changes to this PR's files since the last review ($(cat .claude-review/range.txt)). Earlier findings stand.
+          gh pr comment "$PR" --repo "${{ github.repository }}" --body "Claude review: nothing to review in this push ($(cat .claude-review/range.txt)). Earlier findings, if any, stand.
           <!-- claude-review sha=$HEAD_SHA critical=0 major=0 minor=0 nit=0 refuted=0 -->"
 
       - name: Review with Claude
@@ -227,7 +229,7 @@ jobs:
   # Critical/Major thread from it is unresolved.
   claude-review-gate:
     needs: review
-    if: always() && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'develop'
+    if: always() && github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'develop' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     permissions:
