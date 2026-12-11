@@ -53,6 +53,10 @@ fi
 generated='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|uv\.lock|eslint-suppressions\.json)$|(^|/)(dist|build|\.next|node_modules|vendor)/|\.generated\.|\.min\.(js|css)$'
 git diff --name-only --diff-filter=ACMRD "$BASE_REF...$HEAD_SHA" | grep -vE "$generated" > "$out/changed-files.txt" || true
 
+# What the filter left out. The review lists these and reads any that look
+# hand-written, so code can't hide under a build/, dist/ or vendor/ folder.
+git diff --name-only --diff-filter=ACMRD "$BASE_REF...$HEAD_SHA" | grep -vxFf "$out/changed-files.txt" > "$out/filtered-files.txt" || true
+
 last_sha=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
     --jq ".[] | select(.user.login == \"${BOT_LOGIN}[bot]\" or .user.login == \"$BOT_LOGIN\") | .body" \
     | grep -oE '<!-- claude-review sha=[0-9a-f]{40}' | tail -1 | grep -oE '[0-9a-f]{40}' || true)
@@ -60,7 +64,9 @@ last_sha=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
 if [[ -n "$last_sha" && "$last_sha" != "$HEAD_SHA" ]] && git merge-base --is-ancestor "$last_sha" "$HEAD_SHA" 2>/dev/null; then
     # Only the PR's own changes since the last review: files the range touches
     # that are also part of the PR (a merge of the base brings in others).
-    git diff --name-only --diff-filter=ACMRD "$last_sha" "$HEAD_SHA" | grep -Fxf "$out/changed-files.txt" > "$out/range-files.txt" || true
+    # Filtered files count too, so a push can't slip past by looking generated.
+    git diff --name-only --diff-filter=ACMRD "$last_sha" "$HEAD_SHA" \
+        | grep -Fxf <(cat "$out/changed-files.txt" "$out/filtered-files.txt") > "$out/range-files.txt" || true
     if [[ -s "$out/range-files.txt" ]]; then
         echo "incremental $last_sha..$HEAD_SHA" > "$out/range.txt"
     else
@@ -68,15 +74,15 @@ if [[ -n "$last_sha" && "$last_sha" != "$HEAD_SHA" ]] && git merge-base --is-anc
     fi
 elif [[ -n "$last_sha" && "$last_sha" == "$HEAD_SHA" ]]; then
     # A re-run on an already reviewed commit: review the whole PR again.
-    cp "$out/changed-files.txt" "$out/range-files.txt"
+    cat "$out/changed-files.txt" "$out/filtered-files.txt" > "$out/range-files.txt"
     echo "full $BASE_REF...$HEAD_SHA (re-run)" > "$out/range.txt"
 else
-    cp "$out/changed-files.txt" "$out/range-files.txt"
+    cat "$out/changed-files.txt" "$out/filtered-files.txt" > "$out/range-files.txt"
     echo "full $BASE_REF...$HEAD_SHA" > "$out/range.txt"
 fi
 
 if [[ ! -s "$out/range-files.txt" ]] && ! grep -q '^none' "$out/range.txt"; then
-    echo "none (the PR changes only generated or vendored files)" > "$out/range.txt"
+    echo "none (the PR changes no files)" > "$out/range.txt"
 fi
 
 # small = at most 3 files and 60 changed lines in the range: one finder covers
@@ -86,14 +92,19 @@ size=large
 if ! grep -q '^none' "$out/range.txt"; then
     range=$(awk '{print $2}' "$out/range.txt")
     files_in_range=()
-    while IFS= read -r f; do files_in_range+=("$f"); done < "$out/range-files.txt"
+    # Sized on the files that aren't filtered: a lockfile shouldn't make a
+    # one-line change "large".
+    while IFS= read -r f; do files_in_range+=("$f"); done < <(grep -vxFf "$out/filtered-files.txt" "$out/range-files.txt" || true)
     # A diff that fails leaves the PR large: more finders, never fewer.
-    if numstat=$(git diff --numstat "$range" -- "${files_in_range[@]}" 2>/dev/null); then
+    if (( ${#files_in_range[@]} == 0 )); then
+        numstat=""
+    elif numstat=$(git diff --numstat "$range" -- "${files_in_range[@]}" 2>/dev/null); then
         lines=$(awk '{a += ($1 == "-" ? 0 : $1) + ($2 == "-" ? 0 : $2)} END {print a + 0}' <<<"$numstat")
     else
         lines=999999
     fi
-    files=$(wc -l < "$out/range-files.txt")
+    if [[ -z "${lines:-}" ]]; then lines=0; fi
+    files=${#files_in_range[@]}
     if (( files <= 3 && lines <= 60 )); then size=small; fi
     echo "$size ($files files, $lines changed lines)" > "$out/size.txt"
 fi
