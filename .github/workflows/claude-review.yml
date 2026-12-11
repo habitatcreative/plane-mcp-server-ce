@@ -125,7 +125,8 @@ jobs:
             - .claude-review/filtered-files.txt: files left out as generated or
               vendored. Name them in the summary, and give any that look
               hand-written (source code under a build/, dist/ or vendor/ folder)
-              to a finder like any other file.
+              to a finder like any other file. range-files.txt lists them too;
+              give finders none of the others (lockfiles, build output).
             - .claude-review/earlier-threads.json: your unresolved threads
             The diff command for the range:
             `.github/scripts/claude-review-git.sh diff <range from range.txt>`
