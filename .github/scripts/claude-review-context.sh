@@ -53,6 +53,10 @@ fi
 generated='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|uv\.lock|eslint-suppressions\.json)$|(^|/)(dist|build|\.next|node_modules|vendor)/|\.generated\.|\.min\.(js|css)$'
 git diff --name-only --diff-filter=ACMRD "$BASE_REF...$HEAD_SHA" | grep -vE "$generated" > "$out/changed-files.txt" || true
 
+# What the filter left out. The review lists these and reads any that look
+# hand-written, so code can't hide under a build/, dist/ or vendor/ folder.
+git diff --name-only --diff-filter=ACMRD "$BASE_REF...$HEAD_SHA" | grep -vxFf "$out/changed-files.txt" > "$out/filtered-files.txt" || true
+
 last_sha=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
     --jq ".[] | select(.user.login == \"${BOT_LOGIN}[bot]\" or .user.login == \"$BOT_LOGIN\") | .body" \
     | grep -oE '<!-- claude-review sha=[0-9a-f]{40}' | tail -1 | grep -oE '[0-9a-f]{40}' || true)
@@ -76,7 +80,12 @@ else
 fi
 
 if [[ ! -s "$out/range-files.txt" ]] && ! grep -q '^none' "$out/range.txt"; then
-    echo "none (the PR changes only generated or vendored files)" > "$out/range.txt"
+    # Every file was filtered out as generated. Review them anyway: the filter
+    # is a guess, and a PR must not skip the review by looking generated.
+    cp "$out/filtered-files.txt" "$out/range-files.txt"
+    if [[ ! -s "$out/range-files.txt" ]]; then
+        echo "none (the PR changes no files)" > "$out/range.txt"
+    fi
 fi
 
 # small = at most 3 files and 60 changed lines in the range: one finder covers

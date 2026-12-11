@@ -122,6 +122,10 @@ jobs:
               `incremental <old>..<HEAD>`; the range to review this run
             - .claude-review/range-files.txt: files changed in that range
             - .claude-review/changed-files.txt: every file the PR changes
+            - .claude-review/filtered-files.txt: files left out as generated or
+              vendored. Name them in the summary, and give any that look
+              hand-written (source code under a build/, dist/ or vendor/ folder)
+              to a finder like any other file.
             - .claude-review/earlier-threads.json: your unresolved threads
             The diff command for the range:
             `.github/scripts/claude-review-git.sh diff <range from range.txt>`
