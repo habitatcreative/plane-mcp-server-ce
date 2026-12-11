@@ -65,6 +65,11 @@ if [[ -n "$last_sha" && "$last_sha" != "$HEAD_SHA" ]] && git merge-base --is-anc
     # Only the PR's own changes since the last review: files the range touches
     # that are also part of the PR (a merge of the base brings in others).
     git diff --name-only --diff-filter=ACMRD "$last_sha" "$HEAD_SHA" | grep -Fxf "$out/changed-files.txt" > "$out/range-files.txt" || true
+    if [[ ! -s "$out/range-files.txt" ]]; then
+        # The push changed only filtered (generated-looking) files of the PR:
+        # review those rather than skip, as a full review does below.
+        git diff --name-only --diff-filter=ACMRD "$last_sha" "$HEAD_SHA" | grep -Fxf "$out/filtered-files.txt" > "$out/range-files.txt" || true
+    fi
     if [[ -s "$out/range-files.txt" ]]; then
         echo "incremental $last_sha..$HEAD_SHA" > "$out/range.txt"
     else
