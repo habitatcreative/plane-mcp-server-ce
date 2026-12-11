@@ -1,0 +1,8 @@
+# CodeRabbit is switched off for this repo. PR review runs through the
+# Claude Code Action instead (.github/workflows/claude-review.yml).
+reviews:
+  auto_review:
+    enabled: false
+  review_status: false
+chat:
+  auto_reply: false
