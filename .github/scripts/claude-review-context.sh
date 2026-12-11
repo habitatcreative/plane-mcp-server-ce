@@ -5,7 +5,7 @@
 #   pr.md                 title, author and description: the PR's statement of intent
 #   rules.md              review rules, read from the BASE branch so a PR can't
 #                         rewrite the rules it is reviewed against
-#   changed-files.txt     every file the PR changes (BASE...HEAD)
+#   changed-files.txt     every file the PR changes (BASE...HEAD_SHA)
 #   range.txt             what to review this run: the whole PR, or only the
 #                         commits since the last review (see below)
 #   range-files.txt       the files changed in that range
@@ -13,7 +13,7 @@
 #
 # Incremental review: each review's summary comment carries a hidden marker
 # `<!-- claude-review sha=<head> ... -->`. When the newest marker's commit is an
-# ancestor of HEAD, only <that sha>..HEAD is new, and the finders look at that
+# ancestor of HEAD_SHA, only <that sha>..HEAD_SHA is new, and the finders look at that
 # range. A rebase or force-push breaks the ancestry and the whole PR is reviewed
 # again. If the range changes no files (a merge of the base that touched none
 # of the PR's files, a re-run on the same commit), range.txt says "none".
@@ -21,6 +21,9 @@
 # Env: GH_TOKEN, REPO (owner/name), PR, BASE_REF (e.g. origin/develop), HEAD_SHA,
 #      BOT_LOGIN (default github-actions)
 set -euo pipefail
+# Every git range uses HEAD_SHA, the PR's head commit, not HEAD: a
+# pull_request checkout's HEAD is GitHub's synthetic merge commit, and mixing
+# the two lists files the finders' diff doesn't show.
 
 : "${REPO:?}" "${PR:?}" "${BASE_REF:?}" "${HEAD_SHA:?}"
 BOT_LOGIN="${BOT_LOGIN:-github-actions}"
@@ -48,16 +51,16 @@ fi
 # Generated and vendored files are left out: lockfiles, build output,
 # dependencies, minified bundles and ESLint's suppression baselines.
 generated='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|uv\.lock|eslint-suppressions\.json)$|(^|/)(dist|build|\.next|node_modules|vendor)/|\.generated\.|\.min\.(js|css)$'
-git diff --name-only --diff-filter=ACMRD "$BASE_REF...HEAD" | grep -vE "$generated" > "$out/changed-files.txt" || true
+git diff --name-only --diff-filter=ACMRD "$BASE_REF...$HEAD_SHA" | grep -vE "$generated" > "$out/changed-files.txt" || true
 
 last_sha=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
     --jq ".[] | select(.user.login == \"${BOT_LOGIN}[bot]\" or .user.login == \"$BOT_LOGIN\") | .body" \
     | grep -oE '<!-- claude-review sha=[0-9a-f]{40}' | tail -1 | grep -oE '[0-9a-f]{40}' || true)
 
-if [[ -n "$last_sha" && "$last_sha" != "$HEAD_SHA" ]] && git merge-base --is-ancestor "$last_sha" HEAD 2>/dev/null; then
+if [[ -n "$last_sha" && "$last_sha" != "$HEAD_SHA" ]] && git merge-base --is-ancestor "$last_sha" "$HEAD_SHA" 2>/dev/null; then
     # Only the PR's own changes since the last review: files the range touches
     # that are also part of the PR (a merge of the base brings in others).
-    git diff --name-only --diff-filter=ACMRD "$last_sha" HEAD | grep -Fxf "$out/changed-files.txt" > "$out/range-files.txt" || true
+    git diff --name-only --diff-filter=ACMRD "$last_sha" "$HEAD_SHA" | grep -Fxf "$out/changed-files.txt" > "$out/range-files.txt" || true
     if [[ -s "$out/range-files.txt" ]]; then
         echo "incremental $last_sha..$HEAD_SHA" > "$out/range.txt"
     else
