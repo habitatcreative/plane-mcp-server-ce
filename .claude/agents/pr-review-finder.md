@@ -12,8 +12,9 @@ the range to review, and the files in that range. Context is in `.claude-review/
 flag), `changed-files.txt` (the whole PR).
 
 How to work:
-- Get the diff with the exact `git diff` command you were given. Run single, simple
-  commands only: no `&&`, `|`, `;` or `$(...)`.
+- Get the diff with the exact command you were given. Run git only as
+  `.github/scripts/claude-review-git.sh diff|log|show …`; plain `git` is not
+  allowed. Run single, simple commands only: no `&&`, `|`, `;` or `$(...)`.
 - Read every changed file in your range that your focus applies to. Read the whole
   file when the change depends on code around it, and read callers and callees
   (Grep) when a change alters a function's contract.

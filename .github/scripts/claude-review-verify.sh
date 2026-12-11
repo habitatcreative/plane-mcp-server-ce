@@ -35,7 +35,11 @@ if [[ -z "$summary" ]]; then
     exit 1
 fi
 comment_id=$(jq -r .id <<<"$summary")
-marker=$(jq -r .body <<<"$summary" | grep -oE "<!-- claude-review sha=${HEAD_SHA}[^>]*-->" | tail -1)
+marker=$(jq -r .body <<<"$summary" | grep -oE "<!-- claude-review sha=${HEAD_SHA}[^>]*-->" | tail -1 || true)
+if [[ -z "$marker" ]]; then
+    say "❌ The summary for $HEAD_SHA has a malformed claude-review marker, so its counts can't be read. Re-run the workflow."
+    exit 1
+fi
 
 num() { local v; v=$(grep -oE "$1=[0-9]+" <<<"$marker" | cut -d= -f2 || true); echo "${v:-0}"; }
 counted=$(( $(num critical) + $(num major) ))

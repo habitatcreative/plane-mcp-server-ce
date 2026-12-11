@@ -9,8 +9,9 @@ You get one candidate finding from an automated pull-request review. Another mod
 wrote it, and it may be wrong. Your job is to try to prove it wrong by reading the
 actual code, not to agree with it.
 
-- Get the diff with the `git diff` command you were given. Run single, simple
-  commands only: no `&&`, `|`, `;` or `$(...)`.
+- Get the diff with the exact command you were given. Run git only as
+  `.github/scripts/claude-review-git.sh diff|log|show …`; plain `git` is not
+  allowed. Run single, simple commands only: no `&&`, `|`, `;` or `$(...)`.
 - Read the code at the finding's location and follow the path it describes:
   callers, callees, types, middleware, schema, configuration, tests. Check whether
   the problem is already handled elsewhere (a guard upstream, a type that rules the

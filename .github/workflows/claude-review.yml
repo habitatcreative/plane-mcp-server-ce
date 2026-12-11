@@ -121,8 +121,11 @@ jobs:
             - .claude-review/range-files.txt: files changed in that range
             - .claude-review/changed-files.txt: every file the PR changes
             - .claude-review/earlier-threads.json: your unresolved threads
-            The diff command for the range: `git diff <range from range.txt>`
+            The diff command for the range:
+            `.github/scripts/claude-review-git.sh diff <range from range.txt>`
             (three dots for full, two for incremental).
+            Run git only through that script (`diff`, `log` or `show`);
+            plain `git` is not allowed.
 
             ## Step 1: earlier threads
             For each thread in earlier-threads.json, check the current code:
@@ -199,7 +202,7 @@ jobs:
           claude_args: |
             --model sonnet
             --max-turns 120
-            --allowedTools "Agent,Task,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr view:*),Bash(.github/scripts/claude-review-reply.sh:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Read,Grep,Glob"
+            --allowedTools "Agent,Task,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr view:*),Bash(.github/scripts/claude-review-reply.sh:*),Bash(.github/scripts/claude-review-git.sh:*),Read,Grep,Glob"
 
       - name: Check the review landed
         if: steps.ctx.outputs.skip != 'true'
